@@ -79,5 +79,55 @@ private:
         return std::max(0.0f, std::min(2.0f, v));
     }
 };
+class LiquifyGrid {
+public:
+    LiquifyGrid(int cols, int rows)
+        : cols_(std::max(2, cols)),
+          rows_(std::max(2, rows)),
+          points_(static_cast<size_t>(std::max(2, cols)) * std::max(2, rows)) {
+        reset();
+    }
 
+    int cols() const { return cols_; }
+    int rows() const { return rows_; }
+
+    void reset() {
+        for (int r = 0; r < rows_; ++r) {
+            float ny = (rows_ > 1) ? static_cast<float>(r) / static_cast<float>(rows_ - 1) : 0.0f;
+            for (int c = 0; c < cols_; ++c) {
+                float nx = (cols_ > 1) ? static_cast<float>(c) / static_cast<float>(cols_ - 1) : 0.0f;
+                size_t idx = static_cast<size_t>(r) * cols_ + c;
+                points_[idx] = {nx, ny, 0.0f, 0.0f};
+            }
+        }
+    }
+
+    void pushAt(float normX, float normY, float deltaX, float deltaY, float radius = 0.15f, float strength = 0.6f) {
+        float r2 = std::max(0.0001f, radius * radius);
+        float s = std::max(0.0f, std::min(1.0f, strength));
+        for (auto& pt : points_) {
+            float vx = (pt.x + pt.dx) - normX;
+            float vy = (pt.y + pt.dy) - normY;
+            float dist2 = vx * vx + vy * vy;
+            if (dist2 < r2) {
+                float falloff = 1.0f - (dist2 / r2);
+                float weight = falloff * falloff * s;
+                pt.dx += deltaX * weight;
+                pt.dy += deltaY * weight;
+            }
+        }
+    }
+
+    LiquifyPoint pointAt(int col, int row) const {
+        if (col < 0 || col >= cols_ || row < 0 || row >= rows_) {
+            return LiquifyPoint{};
+        }
+        return points_[static_cast<size_t>(row) * cols_ + col];
+    }
+
+private:
+    int cols_;
+    int rows_;
+    std::vector<LiquifyPoint> points_;
+};
 } // namespace PhotoEditorPro
